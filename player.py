@@ -3,6 +3,7 @@ from circleshape import CircleShape
 from constants import (
     PLAYER_RADIUS,
     LINE_WIDTH,
+    PLAYER_SHOOT_COOLDOWN_SECONDS,
     PLAYER_TURN_SPEED,
     PLAYER_SPEED,
     PLAYER_SHOOT_SPEED,
@@ -10,10 +11,19 @@ from constants import (
 )
 from shot import Shot
 
+
 class Player(CircleShape):
-    def __init__(self, x, y):
+    def __init__(self, x, y, shots_group, updatable_group, drawable_group):
         super().__init__(x, y, PLAYER_RADIUS)
         self.rotation = 0
+
+        # store groups
+        self.shots_group = shots_group
+        self.updatable_group = updatable_group
+        self.drawable_group = drawable_group
+
+        # cooldown timer (seconds)
+        self.shoot_cooldown = 0.0
 
     def triangle(self):
         forward = pygame.Vector2(0, 1).rotate(self.rotation)
@@ -35,38 +45,49 @@ class Player(CircleShape):
         self.position += rotated_vector * PLAYER_SPEED * dt
 
     def shoot(self):
-        # create a shot at the player's current position
+        # Only shoot if cooldown has expired
+        if self.shoot_cooldown > 0:
+            return
+
+        # Reset cooldown
+        self.shoot_cooldown = PLAYER_SHOOT_COOLDOWN_SECONDS
+
+        # Create and configure shot
         shot = Shot(self.position.x, self.position.y, SHOT_RADIUS)
 
-        # direction the player is facing
         direction = pygame.Vector2(0, 1).rotate(self.rotation)
-
-        # set shot velocity
         shot.velocity = direction * PLAYER_SHOOT_SPEED
-        # Debug: print info about created shot and its groups
-        try:
-            print(
-                f"[Player] shot created at ({shot.position.x:.1f},{shot.position.y:.1f})"
-                f" vel=({shot.velocity.x:.1f},{shot.velocity.y:.1f}) groups={shot.groups()}"
-            )
-        except Exception:
-            pass
+
+        # Add to sprite groups
+        shot.add(self.shots_group, self.updatable_group, self.drawable_group)
+
+        # Optional debug
+        # print(
+        #     f"[Player] shot created at ({shot.position.x:.1f},{shot.position.y:.1f}) "
+        #     f"vel=({shot.velocity.x:.1f},{shot.velocity.y:.1f}) groups={shot.groups()}"
+        # )
 
     def update(self, dt):
+        # decrement cooldown
+        if self.shoot_cooldown > 0:
+            self.shoot_cooldown -= dt
+            if self.shoot_cooldown < 0:
+                self.shoot_cooldown = 0
+
         keys = pygame.key.get_pressed()
 
-        # Rotate
+        # rotation
         if keys[pygame.K_a]:
             self.rotate(-dt)
         if keys[pygame.K_d]:
             self.rotate(dt)
 
-        # Move
+        # movement
         if keys[pygame.K_w]:
             self.move(dt)
         if keys[pygame.K_s]:
             self.move(-dt)
 
-        # Shoot (spacebar)
+        # shooting
         if keys[pygame.K_SPACE]:
             self.shoot()

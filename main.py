@@ -5,6 +5,7 @@ from logger import log_state, log_event
 from player import Player
 from asteroid import Asteroid
 from asteroidfield import AsteroidField
+from shot import Shot
 
 
 def main():
@@ -20,15 +21,25 @@ def main():
     updatable = pygame.sprite.Group()  # must be named "updatable"
     drawable = pygame.sprite.Group()
     asteroids = pygame.sprite.Group()  # must be named "asteroids"
+    shots = pygame.sprite.Group()      # must be named "shots"
 
     # === Containers (must be set BEFORE instances are created) ===
     Asteroid.containers = (asteroids, updatable, drawable)
     AsteroidField.containers = (updatable,)
     Player.containers = (updatable, drawable)
+    # We will NOT rely on Shot.containers anymore
+    # Shot.containers = (shots, updatable, drawable)
 
     # === Instances ===
     field = AsteroidField()
-    player = Player(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
+    # pass groups into the player so it can add shots explicitly
+    player = Player(
+        SCREEN_WIDTH / 2,
+        SCREEN_HEIGHT / 2,
+        shots,
+        updatable,
+        drawable,
+    )
 
     # === Game loop ===
     while True:
@@ -38,15 +49,24 @@ def main():
             if event.type == pygame.QUIT:
                 return
 
-        # Update all updatables (player, field, asteroids)
+        # Update all updatables (player, field, asteroids, shots)
         updatable.update(dt)
 
-        # Collision check: player vs all asteroids
+        # Collision checks
         for asteroid in asteroids:
+            # Player vs asteroid
             if player.collides_with(asteroid):
                 log_event("player_hit")
                 print("Game over!")
                 sys.exit()
+
+            # Shots vs asteroid (note: INSIDE asteroid loop)
+            for shot in shots:
+                if asteroid.collides_with(shot):
+                    log_event("asteroid_shot")
+                    asteroid.split()  # split instead of kill
+                    shot.kill()       # shot still dies
+                    break  # stop checking more shots for this asteroid
 
         # Draw all drawables
         screen.fill("black")
